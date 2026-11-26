@@ -1,0 +1,308 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Daily Khata</title>
+<meta name="theme-color" content="#b0202e">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<style>
+/* Layout: one phone-first ledger column; two columns on wide screens (entry left, records right). Red nods to the cloth-bound hal khata. */
+:root{--bg:#f3f5f4;--card:#ffffff;--fg:#17211e;--muted:#5b6a65;--line:#d8dfdc;--accent:#b0202e;--on-accent:#ffffff;--soft:#f8e6e7;--ok:#1d7a52;--font:system-ui,"Noto Sans Bengali",sans-serif}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#101514;--card:#19201e;--fg:#e8eeec;--muted:#98a8a2;--line:#2d3835;--accent:#ee6a73;--on-accent:#1b0a0c;--soft:#36191d;--ok:#59c493;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#101514;--card:#19201e;--fg:#e8eeec;--muted:#98a8a2;--line:#2d3835;--accent:#ee6a73;--on-accent:#1b0a0c;--soft:#36191d;--ok:#59c493;color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--fg);font:16px/1.45 var(--font);font-variant-numeric:tabular-nums}
+.wrap{max-width:920px;margin:0 auto;padding-block:20px 40px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:grid;gap:16px}
+h1{font-size:26px;margin:0;color:var(--accent);line-height:1.2}
+h2{font-size:17px;margin:0 0 10px}
+.status{color:var(--muted);font-size:14px;margin:2px 0 0}
+.cols{display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:760px){.cols{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start}}
+.col{display:grid;gap:16px;min-width:0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;min-width:0}
+.totals{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.totals b{display:block;font-size:28px;line-height:1.25;overflow-wrap:anywhere}
+.totals span{color:var(--muted);font-size:14px}
+.today{border-top:4px solid var(--accent)}
+label{display:block;font-size:14px;color:var(--muted);margin-bottom:4px}
+input{width:100%;font:inherit;color:var(--fg);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:10px 12px;min-width:0}
+#amount{font-size:28px;font-weight:600}
+form{display:grid;gap:12px}
+.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+button{font:inherit;cursor:pointer;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--fg);padding:8px 14px}
+button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+button:disabled{opacity:.5;cursor:default}
+.primary{background:var(--accent);border-color:var(--accent);color:var(--on-accent);font-weight:600;padding:11px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chips button{border-radius:20px;padding:5px 13px;font-size:15px}
+.chips button[aria-pressed="true"]{background:var(--soft);border-color:var(--accent);font-weight:600}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+.row>.primary{flex:1}
+.msg{font-size:14px;margin:0;color:var(--ok);min-height:1.45em}
+.msg.bad{color:var(--accent)}
+.month{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.month strong{font-size:18px}
+.bar{height:8px;border-radius:4px;background:var(--soft);overflow:hidden}
+.bar i{display:block;height:100%;background:var(--accent)}
+.cat{display:grid;gap:4px;margin-top:10px}
+.line{display:flex;justify-content:space-between;gap:12px}
+.day{display:flex;justify-content:space-between;gap:12px;font-size:14px;color:var(--muted);border-bottom:2px solid var(--accent);padding-bottom:3px;margin-top:16px}
+.entry{display:flex;width:100%;justify-content:space-between;gap:12px;text-align:left;border:0;border-bottom:1px solid var(--line);border-radius:0;background:transparent;padding:9px 2px}
+.entry:hover{background:var(--soft)}
+.entry>span{min-width:0;overflow-wrap:anywhere}
+.entry small{display:block;color:var(--muted);font-size:13px}
+.entry b{white-space:nowrap}
+.empty{color:var(--muted);margin:12px 0 0}
+.budget{margin-top:12px;display:grid;gap:5px;font-size:14px}
+:root{color-scheme:light;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+body{margin:0}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+
+<main class="wrap">
+  <header><h1>Daily Khata</h1><p class="status" id="status" role="status">Loading your expenses…</p></header>
+  <section class="card today">
+    <div class="totals">
+      <div><span>Spent today</span><b id="todayTotal">…</b></div>
+      <div><span id="monthLabel">This month</span><b id="monthTotal">…</b></div>
+    </div>
+    <div class="budget" id="budgetBox" hidden><div class="bar"><i id="budgetBar"></i></div><span id="budgetText"></span></div>
+  </section>
+  <div class="cols">
+    <div class="col">
+      <section class="card">
+        <h2 id="formTitle">Add expense</h2>
+        <form id="form" novalidate>
+          <div><label for="amount" id="amountLabel">Amount</label><input id="amount" inputmode="decimal" autocomplete="off" placeholder="0"></div>
+          <div class="chips" id="chips" role="group" aria-label="Category"></div>
+          <div class="pair">
+            <div><label for="date">Date</label><input id="date" type="date"></div>
+            <div><label for="note">Note (optional)</label><input id="note" maxlength="80" placeholder="e.g. lunch"></div>
+          </div>
+          <div class="row">
+            <button class="primary" id="save" type="submit" disabled>Add expense</button>
+            <button type="button" id="cancel" hidden>Cancel</button>
+            <button type="button" id="del" hidden>Delete</button>
+          </div>
+          <p class="msg" id="msg" role="status"></p>
+        </form>
+      </section>
+    </div>
+    <div class="col">
+      <section class="card">
+        <div class="month"><button id="prev" aria-label="Previous month">‹</button><strong id="monthName"></strong><button id="next" aria-label="Next month">›</button></div>
+        <div id="cats"></div>
+      </section>
+      <section class="card"><h2>Expenses</h2><div id="list"><p class="empty">Loading…</p></div></section>
+      <section class="card">
+        <h2>Settings</h2>
+        <form id="settings">
+          <div class="pair">
+            <div><label for="budget">Monthly budget</label><input id="budget" inputmode="decimal" placeholder="Not set"></div>
+            <div><label for="currency">Currency sign</label><input id="currency" maxlength="4"></div>
+          </div>
+          <div class="row"><button type="submit" id="saveSet" disabled>Save settings</button><button type="button" id="export" hidden>Download CSV</button></div>
+          <div class="row"><button type="button" id="backup" disabled>Download backup</button><button type="button" id="restore" disabled>Restore backup</button><button type="button" id="install" hidden>Install app</button></div>
+          <input type="file" id="file" accept=".json,application/json" hidden>
+          <p class="msg" id="setMsg" role="status"></p>
+        </form>
+      </section>
+    </div>
+  </div>
+</main>
+
+<script>
+(() => {
+const CATS = ["Food","Transport","Groceries","Bills","Mobile & internet","Health","Education","Shopping","Other"];
+const $ = id => document.getElementById(id);
+const pad = n => String(n).padStart(2,"0");
+const ymd = d => d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate());
+const today = () => ymd(new Date());
+let months = {};                       // "2026-11" -> {id: expense or null}
+let settings = {currency:"৳", budget:0};
+let view = today().slice(0,7), cat = "Food", editing = null, ready = false, store = null, dl = null, armed = false, lastDay = today();
+
+const money = p => settings.currency + (p/100).toLocaleString("en-IN",{minimumFractionDigits:p%100?2:0,maximumFractionDigits:2});
+const parseAmount = s => {
+  s = s.replace(/[০-৯]/g, c => "০১২৩৪৫৬৭৮৯".indexOf(c)).replace(/[,\s]/g,"");
+  if (!/^(\d+(\.\d{0,2})?|\.\d{1,2})$/.test(s)) return NaN;
+  const p = Math.round(Number(s)*100);
+  return p <= 1e11 ? p : NaN;
+};
+const all = () => Object.entries(months).flatMap(([m,items]) =>
+  Object.entries(items).filter(([,e]) => e && typeof e.date==="string" && Number.isFinite(e.paisa)).map(([id,e]) => ({...e,id,month:m})));
+const el = (tag, cls, text) => { const n=document.createElement(tag); if(cls)n.className=cls; if(text!=null)n.textContent=text; return n; };
+const say = (text, bad, id="msg") => { $(id).textContent=text; $(id).className="msg"+(bad?" bad":""); };
+
+function render(){
+  const list = all(), t = today(), sum = a => a.reduce((s,e)=>s+e.paisa,0);
+  const mine = list.filter(e=>e.month===view).sort((a,b)=>b.date.localeCompare(a.date)||(b.at||0)-(a.at||0));
+  const total = sum(mine);
+  const [y,m] = view.split("-").map(Number);
+  const name = new Date(y,m-1,1).toLocaleDateString("en-GB",{month:"long",year:"numeric"});
+  $("monthName").textContent = name;
+  $("monthLabel").textContent = view===t.slice(0,7) ? "This month" : name;
+  $("amountLabel").textContent = "Amount ("+settings.currency+")";
+  if (!ready) return;
+  $("todayTotal").textContent = money(sum(list.filter(e=>e.date===t)));
+  $("monthTotal").textContent = money(total);
+  $("budgetBox").hidden = !settings.budget;
+  if (settings.budget){
+    const left = settings.budget-total;
+    $("budgetBar").style.width = Math.min(100,total/settings.budget*100)+"%";
+    $("budgetText").textContent = left>=0 ? money(left)+" left of "+money(settings.budget) : money(-left)+" over your "+money(settings.budget)+" budget";
+  }
+  const by = {}; mine.forEach(e=>by[e.cat]=(by[e.cat]||0)+e.paisa);
+  $("cats").replaceChildren(...Object.entries(by).sort((a,b)=>b[1]-a[1]).map(([c,v])=>{
+    const box=el("div","cat"), line=el("div","line"), bar=el("div","bar"), fill=el("i");
+    line.append(el("span",null,c), el("strong",null,money(v)));
+    fill.style.width=(total?v/total*100:0)+"%"; bar.append(fill); box.append(line,bar); return box;
+  }));
+  const out=[]; let day="";
+  for (const e of mine){
+    if (e.date!==day){
+      day=e.date; const h=el("div","day");
+      h.append(el("span",null,day===t?"Today":new Date(day+"T00:00").toLocaleDateString("en-GB",{weekday:"short",day:"numeric",month:"short"})), el("span",null,money(sum(mine.filter(x=>x.date===day)))));
+      out.push(h);
+    }
+    const b=el("button","entry"), left=el("span",null,e.note||e.cat);
+    b.type="button"; left.append(el("small",null,e.cat+" · tap to edit")); b.append(left, el("b",null,money(e.paisa)));
+    b.onclick=()=>edit(e); out.push(b);
+  }
+  if (!out.length) out.push(el("p","empty","No expenses in "+name+". Use the Add expense form to record one."));
+  $("list").replaceChildren(...out);
+  $("export").hidden = !(dl && list.length);
+}
+
+function chips(){
+  $("chips").replaceChildren(...CATS.map(c=>{
+    const b=el("button",null,c); b.type="button"; b.setAttribute("aria-pressed",c===cat);
+    b.onclick=()=>{cat=c;chips();}; return b;
+  }));
+}
+function edit(e){
+  editing=e; cat=e.cat; armed=false;
+  $("amount").value=e.paisa/100; $("date").value=e.date; $("note").value=e.note||"";
+  $("formTitle").textContent="Edit expense"; $("save").textContent="Save changes";
+  $("cancel").hidden=$("del").hidden=false; $("del").textContent="Delete"; say(""); chips();
+  $("formTitle").scrollIntoView({behavior:"smooth",block:"center"});
+}
+function reset(){
+  editing=null; armed=false; $("amount").value=""; $("note").value=""; $("date").value=today();
+  $("formTitle").textContent="Add expense"; $("save").textContent="Add expense";
+  $("cancel").hidden=$("del").hidden=true;
+}
+const failText = () => "Could not save on this phone. Free up some space and try again.";
+$("form").onsubmit = async ev => {
+  ev.preventDefault(); if(!ready) return;
+  const paisa=parseAmount($("amount").value), date=$("date").value;
+  if (!(paisa>0)) return say("Enter an amount above 0, such as 120 or 45.50.",true);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return say("Choose a date.",true);
+  const old=editing, id=old?old.id:Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+  const item={paisa,cat,date,note:$("note").value.trim(),at:old?old.at:Date.now()}, month=date.slice(0,7);
+  view=month; reset(); say("Saving…"); render();
+  try {
+    await store.put(month,id,item);
+    if (old && old.month!==month) await store.put(old.month,id,null);
+    say((old?"Updated ":"Added ")+money(paisa)+" for "+item.cat+".");
+  } catch(err){
+    $("amount").value=paisa/100; $("note").value=item.note; $("date").value=date;
+    if (old) edit({...item,id,month:old.month});
+    say(failText(err),true);
+  }
+};
+$("cancel").onclick=()=>{reset();say("");};
+$("del").onclick=async()=>{
+  if(!armed){armed=true;$("del").textContent="Tap again to delete";return;}
+  const old=editing; reset(); say("Deleting…");
+  try { await store.put(old.month,old.id,null); say("Expense deleted."); } catch(err){ say(failText(err),true); }
+};
+$("settings").onsubmit=async ev=>{
+  ev.preventDefault(); if(!ready) return;
+  const raw=$("budget").value.trim(), budget=raw?parseAmount(raw):0;
+  if (Number.isNaN(budget)) return say("Enter the budget as a number, or leave it empty.",true,"setMsg");
+  const next={currency:$("currency").value.trim()||"৳",budget};
+  try { await store.settings(next); settings=next; say("Settings saved.",false,"setMsg"); render(); }
+  catch(err){ say(failText(err),true,"setMsg"); }
+};
+function shift(n){ const [y,m]=view.split("-").map(Number); view=ymd(new Date(y,m-1+n,1)).slice(0,7); render(); }
+$("prev").onclick=()=>shift(-1); $("next").onclick=()=>shift(1);
+$("export").onclick=async()=>{
+  const q=v=>{v=String(v); if(/^[=+\-@]/.test(v))v="'"+v; return '"'+v.replace(/"/g,'""')+'"';};
+  const rows=all().sort((a,b)=>a.date.localeCompare(b.date)).map(e=>[e.date,e.cat,e.note||"",e.paisa/100].map(q).join(","));
+  try { await dl.save({filename:"expenses-"+today()+".csv",data:"﻿Date,Category,Note,Amount\n"+rows.join("\n")}); }
+  catch(err){ say("The file was not downloaded.",true,"setMsg"); }
+};
+
+function fillSettings(){ $("currency").value=settings.currency; $("budget").value=settings.budget?settings.budget/100:""; }
+function begin(){ ready=true; $("save").disabled=$("saveSet").disabled=false; render(); }
+function applySettings(s){
+  const next={currency:String(s.currency||"৳").slice(0,4),budget:Number(s.budget)||0};
+  const changed=next.currency!==settings.currency||next.budget!==settings.budget;
+  settings=next; if(changed) fillSettings();
+}
+
+function deviceStore(){
+  const KEY="daily-khata";
+  const read=()=>{ const s=JSON.parse(localStorage.getItem(KEY)||"{}"); months=s.months||{}; if(s.settings) applySettings(s.settings); };
+  const write=(m,s)=>localStorage.setItem(KEY,JSON.stringify({months:m,settings:s}));
+  store={
+    async put(month,id,item){ read(); const next={...months,[month]:{...months[month],[id]:item}}; write(next,settings); months=next; render(); },
+    async settings(s){ read(); write(months,s); },
+    async merge(data){
+      read(); const next={...months}; let n=0;
+      for (const [m,items] of Object.entries(data.months)){
+        if(!/^\d{4}-\d{2}$/.test(m)) continue;
+        for (const [id,e] of Object.entries(items||{})){
+          if(!e || !/^\d{4}-\d{2}-\d{2}$/.test(e.date) || !e.date.startsWith(m) || !Number.isInteger(e.paisa) || e.paisa<=0 || !CATS.includes(e.cat)) continue;
+          if(next[m]?.[id]!==undefined) continue;   // keep what is already on this phone, including deletions
+          next[m]={...next[m],[id]:{paisa:e.paisa,cat:e.cat,date:e.date,note:String(e.note||"").slice(0,80),at:Number(e.at)||0}}; n++;
+        }
+      }
+      const s=data.settings && !localStorage.getItem(KEY) ? data.settings : null;
+      if(s) applySettings(s);
+      write(next,settings); months=next; render(); return n;
+    }
+  };
+  try { read(); }
+  catch(e){ $("status").textContent="Saved records could not be read. Check that your browser allows site storage, then reopen the app."; return; }
+  $("status").textContent="Saved on this phone. Download a backup now and then.";
+  $("backup").disabled=$("restore").disabled=false;
+  navigator.storage?.persist?.().catch(()=>{});
+  begin();
+}
+function saveFile(filename,data,type){
+  const a=el("a"); a.href=URL.createObjectURL(new Blob([data],{type})); a.download=filename;
+  document.body.append(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href),10000);
+}
+dl={async save({filename,data}){ saveFile(filename,data,"text/csv;charset=utf-8"); }};
+$("backup").onclick=()=>saveFile("daily-khata-backup-"+today()+".json",JSON.stringify({months,settings}),"application/json");
+$("restore").onclick=()=>$("file").click();
+$("file").onchange=async()=>{
+  const f=$("file").files[0]; $("file").value=""; if(!f) return;
+  let data;
+  try { data=JSON.parse(await f.text()); if(!data || typeof data.months!=="object" || !data.months) throw 0; }
+  catch(e){ return say("That file is not a Daily Khata backup.",true,"setMsg"); }
+  try { const n=await store.merge(data); fillSettings(); say("Restored "+n+" expense"+(n===1?"":"s")+".",false,"setMsg"); }
+  catch(e){ say(failText(e),true,"setMsg"); }
+};
+let prompt_=null;
+addEventListener("beforeinstallprompt",e=>{ e.preventDefault(); prompt_=e; $("install").hidden=false; });
+$("install").onclick=async()=>{ if(!prompt_) return; $("install").hidden=true; await prompt_.prompt(); prompt_=null; };
+if("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(()=>{});
+addEventListener("storage",()=>{ if(ready) location.reload(); });
+
+reset(); chips(); fillSettings(); render(); deviceStore();
+document.addEventListener("visibilitychange",()=>{
+  if(document.hidden || today()===lastDay) return;
+  if(!editing && $("date").value===lastDay) $("date").value=today();
+  lastDay=today(); render();
+});
+})();
+</script>
+</body>
+</html>
